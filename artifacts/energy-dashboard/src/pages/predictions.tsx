@@ -17,10 +17,32 @@ export default function Predictions() {
     { query: { queryKey: getListPredictionsQueryKey({ horizon, ...(sector !== "all" ? { sector } : {}) }) } }
   );
 
-  const formattedData = predictions?.map(p => ({
-    ...p,
-    confidenceRange: [p.confidenceLow, p.confidenceHigh]
-  })) || [];
+  const formattedData = (() => {
+    if (!predictions || predictions.length === 0) return [];
+    // When all sectors are returned, aggregate by date (sum across sectors per day)
+    const byDate = new Map<string, { predictedKwh: number; confidenceLow: number; confidenceHigh: number }>();
+    for (const p of predictions) {
+      const existing = byDate.get(p.date);
+      if (existing) {
+        existing.predictedKwh += p.predictedKwh;
+        existing.confidenceLow += p.confidenceLow;
+        existing.confidenceHigh += p.confidenceHigh;
+      } else {
+        byDate.set(p.date, {
+          predictedKwh: p.predictedKwh,
+          confidenceLow: p.confidenceLow,
+          confidenceHigh: p.confidenceHigh,
+        });
+      }
+    }
+    return Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, vals]) => ({
+        date,
+        ...vals,
+        confidenceRange: [vals.confidenceLow, vals.confidenceHigh],
+      }));
+  })();
 
   return (
     <div className="space-y-6 font-mono">
