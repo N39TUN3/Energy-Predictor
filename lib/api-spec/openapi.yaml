@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: City Energy Consumption API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: energy
+    description: Energy consumption data and predictions
 paths:
   /healthz:
     get:
@@ -24,6 +26,174 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /energy/records:
+    get:
+      operationId: listEnergyRecords
+      tags: [energy]
+      summary: List historical energy records
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          schema:
+            type: string
+        - name: sector
+          in: query
+          schema:
+            type: string
+        - name: granularity
+          in: query
+          schema:
+            type: string
+            enum: [hourly, daily, monthly]
+      responses:
+        "200":
+          description: List of energy records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnergyRecord"
+    post:
+      operationId: createEnergyRecord
+      tags: [energy]
+      summary: Add an energy record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnergyRecordInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergyRecord"
+
+  /energy/records/{id}:
+    get:
+      operationId: getEnergyRecord
+      tags: [energy]
+      summary: Get a specific energy record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Energy record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergyRecord"
+        "404":
+          description: Not found
+
+  /energy/predictions:
+    get:
+      operationId: listPredictions
+      tags: [energy]
+      summary: Get predicted energy consumption
+      parameters:
+        - name: horizon
+          in: query
+          schema:
+            type: integer
+            description: Number of days to predict ahead (default 30)
+        - name: sector
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Predicted energy values
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnergyPrediction"
+
+  /energy/summary:
+    get:
+      operationId: getEnergySummary
+      tags: [energy]
+      summary: Get dashboard summary statistics
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnergySummary"
+
+  /energy/by-sector:
+    get:
+      operationId: listEnergyBySector
+      tags: [energy]
+      summary: Get energy breakdown by sector
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Energy by sector
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SectorBreakdown"
+
+  /energy/trends:
+    get:
+      operationId: getEnergyTrends
+      tags: [energy]
+      summary: Get consumption trend analysis
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [week, month, quarter, year]
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendAnalysis"
+
+  /energy/anomalies:
+    get:
+      operationId: listAnomalies
+      tags: [energy]
+      summary: Get detected anomalies in consumption
+      responses:
+        "200":
+          description: List of anomalies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EnergyAnomaly"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +204,148 @@ components:
       required:
         - status
 
+    EnergyRecord:
+      type: object
+      required: [id, timestamp, consumptionKwh, sector, temperature]
+      properties:
+        id:
+          type: integer
+        timestamp:
+          type: string
+        consumptionKwh:
+          type: number
+        sector:
+          type: string
+          description: "residential, commercial, industrial, transport"
+        temperature:
+          type: ["number", "null"]
+        humidity:
+          type: ["number", "null"]
+        isWeekend:
+          type: boolean
+        notes:
+          type: ["string", "null"]
+
+    EnergyRecordInput:
+      type: object
+      required: [timestamp, consumptionKwh, sector]
+      properties:
+        timestamp:
+          type: string
+        consumptionKwh:
+          type: number
+        sector:
+          type: string
+        temperature:
+          type: ["number", "null"]
+        humidity:
+          type: ["number", "null"]
+        isWeekend:
+          type: boolean
+        notes:
+          type: ["string", "null"]
+
+    EnergyPrediction:
+      type: object
+      required: [date, predictedKwh, confidenceLow, confidenceHigh, sector]
+      properties:
+        date:
+          type: string
+        predictedKwh:
+          type: number
+        confidenceLow:
+          type: number
+        confidenceHigh:
+          type: number
+        sector:
+          type: string
+
+    EnergySummary:
+      type: object
+      required: [totalKwhToday, totalKwhThisMonth, avgDailyKwh, peakKwh, peakTimestamp, percentChangeVsLastMonth, percentChangeVsLastYear, activeSectors, forecastKwhNextWeek]
+      properties:
+        totalKwhToday:
+          type: number
+        totalKwhThisMonth:
+          type: number
+        avgDailyKwh:
+          type: number
+        peakKwh:
+          type: number
+        peakTimestamp:
+          type: string
+        percentChangeVsLastMonth:
+          type: number
+        percentChangeVsLastYear:
+          type: number
+        activeSectors:
+          type: integer
+        forecastKwhNextWeek:
+          type: number
+
+    SectorBreakdown:
+      type: object
+      required: [sector, totalKwh, percentOfTotal, avgDailyKwh, trend]
+      properties:
+        sector:
+          type: string
+        totalKwh:
+          type: number
+        percentOfTotal:
+          type: number
+        avgDailyKwh:
+          type: number
+        trend:
+          type: string
+          description: "up, down, stable"
+
+    TrendAnalysis:
+      type: object
+      required: [period, dataPoints, overallTrend, growthRate, seasonalityFactor]
+      properties:
+        period:
+          type: string
+        dataPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+        overallTrend:
+          type: string
+          description: "increasing, decreasing, stable"
+        growthRate:
+          type: number
+        seasonalityFactor:
+          type: number
+
+    TrendPoint:
+      type: object
+      required: [date, value, movingAvg]
+      properties:
+        date:
+          type: string
+        value:
+          type: number
+        movingAvg:
+          type: number
+
+    EnergyAnomaly:
+      type: object
+      required: [id, timestamp, sector, actualKwh, expectedKwh, deviationPercent, severity]
+      properties:
+        id:
+          type: integer
+        timestamp:
+          type: string
+        sector:
+          type: string
+        actualKwh:
+          type: number
+        expectedKwh:
+          type: number
+        deviationPercent:
+          type: number
+        severity:
+          type: string
+          description: "low, medium, high"
+        description:
+          type: ["string", "null"]
